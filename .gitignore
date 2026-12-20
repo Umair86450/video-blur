@@ -1,0 +1,10 @@
+videos/
+exports/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+.DS_Store
+__pycache__/
+*.pyc

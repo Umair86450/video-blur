@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Editor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Video Editor</div>
+    <div class="topbar-video" id="topbarVideo"></div>
+    <div class="topbar-actions">
+      <button class="btn ghost" id="btnLibrary">My videos</button>
+      <label class="btn ghost">
+        Upload video
+        <input type="file" id="fileInputTop" accept="video/*" hidden>
+      </label>
+    </div>
+  </header>
+
+  <!-- Library / upload screen -->
+  <section class="library" id="libraryView">
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-title">Drop a video here</div>
+      <div class="dropzone-sub">or</div>
+      <label class="btn primary">
+        Choose a video
+        <input type="file" id="fileInput" accept="video/*" hidden>
+      </label>
+      <div class="upload-progress hidden" id="uploadProgress">
+        <div class="bar"><div class="bar-fill" id="uploadBar"></div></div>
+        <div class="muted" id="uploadText">Uploading...</div>
+      </div>
+    </div>
+    <h2 class="section-title">My videos</h2>
+    <div class="video-list" id="videoList"></div>
+  </section>
+
+  <!-- Editor screen -->
+  <main class="editor hidden" id="editorView">
+    <div class="stage-col">
+      <div class="toolbar">
+        <div class="tool-group">
+          <button class="tool active" data-mode="select" title="Select, move and resize boxes (V)">Select</button>
+          <button class="tool" data-mode="region" title="Draw a box to blur, pixelate or black out (B)">+ Hide area</button>
+          <button class="tool" data-mode="crop" title="Draw the part of the video to keep (C)">Crop</button>
+        </div>
+        <div class="hint" id="modeHint">Click a box to select it. Drag to move, drag a corner to resize.</div>
+        <div class="coords" id="coordReadout">x: -, y: -</div>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="canvas"></canvas>
+        <video id="video" preload="auto" playsinline></video>
+        <div class="stage-message hidden" id="stageMessage"></div>
+      </div>
+
+      <div class="transport">
+        <button class="btn icon" id="btnPlay" title="Play / pause (Space)">Play</button>
+        <button class="btn icon" id="btnBack" title="Back 1 second (Left arrow)">-1s</button>
+        <button class="btn icon" id="btnFwd" title="Forward 1 second (Right arrow)">+1s</button>
+        <div class="time" id="timeText">0:00.0 / 0:00.0</div>
+        <label class="check"><input type="checkbox" id="showEffects" checked> Show effects</label>
+      </div>
+
+      <div class="timeline" id="timeline">
+        <div class="timeline-track" id="timelineTrack">
+          <div class="trim-shade left" id="trimShadeLeft"></div>
+          <div class="trim-shade right" id="trimShadeRight"></div>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <div class="timeline-rows" id="timelineRows"></div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <!-- Hide areas -->
+      <section class="card">
+        <div class="card-head">
+          <h3>Hide areas</h3>
+          <button class="btn small" id="btnAddRegion">+ Add</button>
+        </div>
+        <p class="muted small-text">Draw a box on the video. Choose blur, pixelate or black box, and when it shows.</p>
+        <div id="regionList" class="region-list"></div>
+      </section>
+
+      <!-- Crop -->
+      <section class="card">
+        <div class="card-head">
+          <h3>Crop</h3>
+          <label class="switch"><input type="checkbox" id="cropEnabled"><span></span></label>
+        </div>
+        <p class="muted small-text">Keep only the part inside the box. Use the Crop tool to draw it.</p>
+        <div class="grid4" id="cropFields">
+          <label>X<input type="number" data-crop="x" min="0"></label>
+          <label>Y<input type="number" data-crop="y" min="0"></label>
+          <label>Width<input type="number" data-crop="w" min="2"></label>
+          <label>Height<input type="number" data-crop="h" min="2"></label>
+        </div>
+        <div class="row gap">
+          <select id="cropRatio">
+            <option value="">Free shape</option>
+            <option value="16:9">16:9 (YouTube)</option>
+            <option value="9:16">9:16 (Reels / Shorts)</option>
+            <option value="1:1">1:1 (Square)</option>
+            <option value="4:5">4:5 (Instagram)</option>
+          </select>
+          <button class="btn small ghost" id="btnCropReset">Full video</button>
+        </div>
+      </section>
+
+      <!-- Trim -->
+      <section class="card">
+        <div class="card-head"><h3>Trim</h3></div>
+        <p class="muted small-text">Keep only this time range.</p>
+        <div class="time-row">
+          <label>Start (sec)<input type="number" id="trimStart" min="0" step="0.1"></label>
+          <button class="btn small ghost" id="btnTrimStartNow">Use current time</button>
+        </div>
+        <div class="time-row">
+          <label>End (sec)<input type="number" id="trimEnd" min="0" step="0.1"></label>
+          <button class="btn small ghost" id="btnTrimEndNow">Use current time</button>
+        </div>
+      </section>
+
+      <!-- Output -->
+      <section class="card">
+        <div class="card-head"><h3>Output</h3></div>
+        <div class="grid2">
+          <label>Quality
+            <select id="outQuality">
+              <option value="high">High (bigger file)</option>
+              <option value="medium">Medium</option>
+              <option value="small">Small file</option>
+            </select>
+          </label>
+          <label>Frame rate
+            <select id="outFps">
+              <option value="24">24 fps</option>
+              <option value="30">30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="muteAudio"> Remove sound</label>
+      </section>
+
+      <!-- Export -->
+      <section class="card export-card">
+        <button class="btn primary wide" id="btnExport">Export video</button>
+        <div class="upload-progress hidden" id="exportProgress">
+          <div class="bar"><div class="bar-fill" id="exportBar"></div></div>
+          <div class="muted" id="exportText">Starting...</div>
+        </div>
+        <div class="export-result hidden" id="exportResult"></div>
+        <div class="row gap settings-io">
+          <button class="btn small ghost" id="btnSaveSettings" title="Download these settings as a file">Save settings file</button>
+          <label class="btn small ghost" title="Load settings from a file">
+            Load settings file
+            <input type="file" id="settingsFile" accept=".json,application/json" hidden>
+          </label>
+        </div>
+        <div class="muted small-text" id="saveState">All changes saved</div>
+      </section>
+    </aside>
+  </main>
+
+  <template id="regionTemplate">
+    <div class="region">
+      <div class="region-head">
+        <span class="swatch"></span>
+        <input class="region-name" type="text">
+        <button class="icon-btn" data-act="dup" title="Duplicate">Copy</button>
+        <button class="icon-btn danger" data-act="del" title="Delete (Delete key)">Delete</button>
+      </div>
+      <div class="region-body">
+        <div class="seg" data-field="type">
+          <button data-value="blur">Blur</button>
+          <button data-value="pixelate">Pixelate</button>
+          <button data-value="black">Black box</button>
+        </div>
+        <label class="strength">Strength <span class="strength-val"></span>
+          <input type="range" min="1" max="100" data-field="strength">
+        </label>
+        <div class="grid4">
+          <label>X<input type="number" data-field="x" min="0"></label>
+          <label>Y<input type="number" data-field="y" min="0"></label>
+          <label>Width<input type="number" data-field="w" min="2"></label>
+          <label>Height<input type="number" data-field="h" min="2"></label>
+        </div>
+        <div class="time-row">
+          <label>From (sec)<input type="number" data-field="start" min="0" step="0.1"></label>
+          <button class="btn small ghost" data-act="startNow">Now</button>
+        </div>
+        <div class="time-row">
+          <label>To (sec)<input type="number" data-field="end" min="0" step="0.1" placeholder="end of video"></label>
+          <button class="btn small ghost" data-act="endNow">Now</button>
+          <button class="btn small ghost" data-act="endClear" title="Until the end of the video">End</button>
+        </div>
+        <button class="link-btn" data-act="jump">Go to start of this area</button>
+      </div>
+    </div>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
